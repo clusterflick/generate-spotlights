@@ -28,30 +28,50 @@ function findGenreIdByName(genres, name) {
 }
 
 /**
- * Get the start of the current week (Monday 00:00:00)
+ * The date the spotlight is for. Normally now, but SPOTLIGHT_DATE
+ * (YYYY-MM-DD) pins it to a given day, so a run that starts late - a
+ * Sunday schedule GitHub only gets round to after midnight - still covers
+ * the week it was scheduled for.
  */
-function getStartOfWeek() {
-  const now = new Date();
-  const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
+function getReferenceDate() {
+  const value = process.env.SPOTLIGHT_DATE;
+  if (!value) return new Date();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error(`SPOTLIGHT_DATE must be YYYY-MM-DD, got "${value}"`);
+  }
+  // Midday local time, so setHours() below stays on the same day
+  const date = new Date(`${value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`SPOTLIGHT_DATE is not a valid date: "${value}"`);
+  }
+  return date;
+}
+
+/**
+ * Get the start of the reference date's week (Monday 00:00:00)
+ */
+function getStartOfWeek(reference = getReferenceDate()) {
+  const dayOfWeek = reference.getDay(); // 0 = Sunday, 6 = Saturday
   const daysFromMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
 
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - daysFromMonday);
+  const startOfWeek = new Date(reference);
+  startOfWeek.setDate(reference.getDate() - daysFromMonday);
   startOfWeek.setHours(0, 0, 0, 0);
 
   return startOfWeek;
 }
 
 /**
- * Get the end of the current week (Sunday 23:59:59)
+ * Get the end of the reference date's week (Sunday 23:59:59). On a Sunday
+ * this is the following Sunday, so a Sunday run covers the week ahead.
  */
-function getEndOfWeek() {
-  const now = new Date();
-  const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
+function getEndOfWeek(reference = getReferenceDate()) {
+  const dayOfWeek = reference.getDay(); // 0 = Sunday, 6 = Saturday
   const daysUntilEndOfWeek = 7 - dayOfWeek; // Days until next Sunday
 
-  const endOfWeek = new Date(now);
-  endOfWeek.setDate(now.getDate() + daysUntilEndOfWeek);
+  const endOfWeek = new Date(reference);
+  endOfWeek.setDate(reference.getDate() + daysUntilEndOfWeek);
   endOfWeek.setHours(23, 59, 59, 999);
 
   return endOfWeek;
@@ -160,6 +180,7 @@ function formatSocialDate(isoDate, compact = false) {
 module.exports = {
   getTimestamp,
   findGenreIdByName,
+  getReferenceDate,
   getStartOfWeek,
   getEndOfWeek,
   getEarliestSeenTimestamp,

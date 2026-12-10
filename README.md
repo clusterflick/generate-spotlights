@@ -177,9 +177,17 @@ Edit constants at the top of the generate scripts to adjust:
 
 ### Scheduled Workflows
 
-The Last Chance and New Films workflows run automatically every Sunday at 9pm
-UTC, generating content for the upcoming week. They can also be triggered
-manually.
+The Last Chance and New Films workflows run automatically every Sunday at 7pm
+UTC: New Films covers the films first seen in the week ending that Sunday, Last
+Chance the films ending in the week after it. GitHub can start a scheduled run
+hours late, past midnight into Monday, so a scheduled run is pinned to the
+Sunday it was scheduled for. They can also be triggered manually, with an
+optional `date` to generate them as if run on that day.
+
+Locally, set `SPOTLIGHT_DATE=YYYY-MM-DD` to do the same.
+
+A generator that finds no films for its collage fails rather than producing an
+empty one.
 
 ### Single Movie Workflow
 

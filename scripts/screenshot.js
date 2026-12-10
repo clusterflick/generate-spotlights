@@ -19,6 +19,16 @@ async function takeScreenshot(spotlightType) {
   console.log(`Opening: ${htmlPath}`);
 
   const browser = await chromium.launch();
+  try {
+    await screenshotPage(browser, htmlPath, outputPath);
+  } finally {
+    // An open browser keeps the process alive, so a failure that skipped
+    // this left the job hanging until GitHub cancelled it six hours later
+    await browser.close();
+  }
+}
+
+async function screenshotPage(browser, htmlPath, outputPath) {
   const page = await browser.newPage();
 
   // Set a large viewport to ensure content isn't clipped
@@ -27,8 +37,15 @@ async function takeScreenshot(spotlightType) {
   // Load the HTML file
   await page.goto(`file://${htmlPath}`);
 
+  const imageCount = await page
+    .locator(".poster-item img, .poster-column img")
+    .count();
+  if (imageCount === 0) {
+    throw new Error(`No poster images found in ${htmlPath}`);
+  }
+
   // Wait for all poster images to load
-  console.log("Waiting for images to load...");
+  console.log(`Waiting for ${imageCount} images to load...`);
   await page.waitForFunction(
     () => {
       const images = document.querySelectorAll(
@@ -61,12 +78,13 @@ async function takeScreenshot(spotlightType) {
     await content.screenshot({ path: outputPath });
     console.log(`Screenshot saved: ${outputPath}`);
   } else {
-    console.error("Could not find #content element");
+    throw new Error("Could not find #content element");
   }
-
-  await browser.close();
 }
 
 // Get spotlight type from command line args, default to 'last-chance'
 const spotlightType = process.argv[2] || "last-chance";
-takeScreenshot(spotlightType).catch(console.error);
+takeScreenshot(spotlightType).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

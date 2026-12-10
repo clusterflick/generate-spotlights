@@ -52,6 +52,14 @@ function runSpotlight(config) {
   });
   console.log(`\nFound ${collageMovies.length} movies for collage (filtered)`);
 
+  // An empty collage can't be screenshotted and isn't worth posting, so
+  // stop here rather than produce one
+  if (collageMovies.length === 0) {
+    throw new Error(
+      `No movies found for the ${name} collage - check the data and the date range above`,
+    );
+  }
+
   if (collageMovies.length > 0) {
     console.log("\nCollage movies:");
     collageMovies.forEach((m) => {
