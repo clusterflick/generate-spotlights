@@ -2,6 +2,11 @@ name: Generate New Films Content
 
 on:
   workflow_dispatch:
+    inputs:
+      date:
+        description: "Generate as if run on this date (YYYY-MM-DD); blank for today"
+        required: false
+        type: string
   schedule:
     # Run every Sunday at 7pm UTC (shows new films added Mon-Sun this week)
     - cron: "0 19 * * 0"
@@ -13,6 +18,7 @@ jobs:
   generate:
     name: Generate content
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,6 +51,22 @@ jobs:
           latest: true
           fileName: "*"
           out-file-path: "matched-data"
+
+      # A scheduled run can start hours late, past midnight into Monday, so
+      # pin it to the Sunday it was scheduled for rather than the day it ran
+      - name: Set spotlight date
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DATE: ${{ inputs.date }}
+        run: |
+          if [ -n "$INPUT_DATE" ]; then
+            SPOTLIGHT_DATE="$INPUT_DATE"
+          elif [ "$EVENT_NAME" = "schedule" ]; then
+            # Most recent Sunday, today included (%u: Monday=1 ... Sunday=7)
+            SPOTLIGHT_DATE=$(date -u -d "-$(( $(date -u +%u) % 7 )) days" +%F)
+          fi
+          echo "SPOTLIGHT_DATE=${SPOTLIGHT_DATE:-}" >> "$GITHUB_ENV"
+          echo "Spotlight date: ${SPOTLIGHT_DATE:-today}"
 
       - name: Generate new films content
         run: npm run generate:new-films
